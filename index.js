@@ -1,159 +1,161 @@
 'use strict';
-var net = require('net');
-const pkg = require("./package.json");
-const queue = require("queue");
+const net = require('net');
+const { NeoCloud, AuthError } = require('./lib/cloud');
+const { NeoController } = require('./lib/controller');
+const { Shade } = require('./lib/shade');
 
-var sendQueue = queue({autostart:true, concurrency:1})
-		
-var exports = module.exports;
-var globals = [];																																
-module.exports.globals = globals;
+const PLUGIN_NAME = 'homebridge-smartshades';
+const PLATFORM_NAME = 'NEOShades';
 
-var Accessory, Service, Characteristic, UUIDGen;
+const isLocalIp = (ip) => net.isIPv4(ip || '') && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+const suffix = (name) => String(name || '').slice(-4).toLowerCase();
 
-module.exports = function (homebridge) {
-    console.log("homebridge API version: " + homebridge.version);
+class NEOShadePlatform {
+  constructor(log, config, api) {
+    this.log = log;
+    this.config = config || {};
+    this.api = api;
+    this.cached = new Map();
+    this.shades = new Map();
+    this.controllers = new Map();
+    api.on('didFinishLaunching', () => this.start());
+    api.on('shutdown', () => {
+      clearTimeout(this.retryTimer);
+      if (this.cloud) this.cloud.stop();
+      this.shades.forEach((s) => s.stop());
+    });
+  }
 
-    // Accessory must be created from PlatformAccessory Constructor
-    Accessory = homebridge.platformAccessory;
+  configureAccessory(accessory) { this.cached.set(accessory.UUID, accessory); }
 
-    // Service and Characteristic are from hap-nodejs
-    Service = homebridge.hap.Service;
-    Characteristic = homebridge.hap.Characteristic;
-    UUIDGen = homebridge.hap.uuid;
+  /** Address from the settings; 127.0.0.1 was only a placeholder in version 1. */
+  get host() { return this.config.host && this.config.host !== '127.0.0.1' ? this.config.host : null; }
 
-    homebridge.registerPlatform("homebridge-NEOShadePlatform", "NEOShades", NEOShadePlatform, true);
-}
-
-function NEOShadePlatform(log, config, api) {
-	this.log = log;
-    this.config = config;
-
-	globals.log = log; 
-	globals.platformConfig = config; // Platform variables from config.json
-	globals.api = api; // _accessories, _platforms, _configurableAccessories, _dynamicPlatforms, version, serverVersion, user, hap, hapLegacyTypes,platformAccessory,_events, _eventsCount
-}
-
-
-NEOShadePlatform.prototype = {
-    accessories: async function (callback)  {
-        var foundAccessories = [];
-		var that = this;
-
-		globals.log("Configuring NEOSmartPlatform:");
-
-		this.config?.shades?.forEach(currentShade => {
-			globals.log("Setting up shade with config.json data set to:" + JSON.stringify(currentShade));
-
-			try  {
-				var accessory = new NEOShadeAccessory(that.log, that.config, currentShade);
-			} catch(error) {
-				console.log( "** Error ** creating new NEO Smart Shade in file index.js."); 
-				throw error
-			}	
-
-			foundAccessories.push(accessory);
-		})
-
-		callback(foundAccessories);
-	}
-}
-
-function NEOShadeAccessory(log, platformConfig, currentShade) {
-    this.config = currentShade;
-	this.platformConfig = platformConfig
-    this.name = currentShade.name
-    this.model = currentShade.motorType;
-	this.uuid_base = currentShade.code;
-}
-
-NEOShadeAccessory.prototype = {
-
-    identify: function (callback) {
-        callback();
-    },
-
-    getServices: function () {
-        var services = [];
-		// The following function sets up the HomeKit 'services' for particular shade and returns them in the array 'services'. 
-		setupShadeServices(this, services);
-        return services;
+  start() {
+    const manual = this.manualShades();
+    if (!this.config.email || !this.config.password) {
+      if (!manual.length) this.log.warn('Add your NEO account in the plugin settings to find your shades.');
+      this.apply(manual);
+      return;
     }
+    // Work straight away from what was found last time, even without internet.
+    for (const acc of this.cached.values()) if (acc.context.shade) this.addShade(acc.context.shade);
+    this.cloud = new NeoCloud({ email: this.config.email, password: this.config.password, log: this.log });
+    this.discover(0);
+  }
+
+  manualShades() {
+    return (this.config.shades || []).filter((s) => s && s.code).map((s) => ({
+      id: s.code,
+      name: s.name || s.code,
+      code: s.code,
+      motor: s.motorType || 'bf',
+      travelSeconds: s.travelSeconds,
+      controllerId: this.config.controllerID || null,
+      host: this.host,
+    }));
+  }
+
+  async discover(attempt) {
+    try {
+      const found = await this.cloud.getShades();
+      const manual = new Map(this.manualShades().map((s) => [s.code, s]));
+      const hosts = new Map();
+      for (const s of found) {
+        if (!hosts.has(s.controllerKey)) hosts.set(s.controllerKey, await this.findHost(s));
+        s.host = hosts.get(s.controllerKey);
+        const extra = manual.get(s.code);
+        if (extra) {
+          s.travelSeconds = extra.travelSeconds;
+          manual.delete(s.code);
+        }
+      }
+      this.log.info(`Found ${found.length} shade${found.length === 1 ? '' : 's'} in your NEO account`);
+      this.apply([...found, ...manual.values()]);
+      this.cloud.watch(found, (name, status) => this.onStatus(name, status));
+    } catch (err) {
+      if (err instanceof AuthError) {
+        this.log.error(`${err.message}. Check them in the plugin settings, then restart Homebridge.`);
+        return;
+      }
+      const wait = Math.min(600, 15 * 2 ** attempt);
+      this.log.warn(`Could not read your NEO account (${err.message}); retrying in ${wait}s`);
+      this.retryTimer = setTimeout(() => this.discover(attempt + 1), wait * 1000);
+    }
+  }
+
+  async findHost(shade) {
+    if (this.host) return this.host;
+    const known = [...this.cached.values()].map((a) => a.context.shade)
+      .find((s) => s && s.host && s.controllerKey === shade.controllerKey);
+    try {
+      const ip = shade.controllerKey && await this.cloud.getControllerHost(shade.controllerKey);
+      if (isLocalIp(ip)) return ip;
+    } catch (err) {
+      this.log.debug(`Controller address lookup failed: ${err.message}`);
+    }
+    if (known) return known.host;
+    this.log.warn("Could not find your controller's address. Enter its IP address in the plugin settings.");
+    return null;
+  }
+
+  controllerFor({ host, controllerId, controllerKey }) {
+    if (!host) return null;
+    const id = `${host}|${controllerId}`;
+    if (!this.controllers.has(id)) {
+      this.controllers.set(id, new NeoController({ host, id: controllerId, key: controllerKey, log: this.log }));
+    }
+    return this.controllers.get(id);
+  }
+
+  uuid(shade) { return this.api.hap.uuid.generate(`${PLUGIN_NAME}:${shade.id}`); }
+
+  /** Make HomeKit match this exact list of shades. */
+  apply(list) {
+    const wanted = new Set(list.map((s) => this.uuid(s)));
+    list.forEach((s) => this.addShade(s));
+    const stale = [...this.cached.values()].filter((a) => !wanted.has(a.UUID));
+    for (const acc of stale) {
+      const shade = this.shades.get(acc.UUID);
+      if (shade) shade.stop();
+      this.shades.delete(acc.UUID);
+      this.cached.delete(acc.UUID);
+      this.log.info(`Removed shade: ${acc.displayName}`);
+    }
+    if (stale.length) this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, stale);
+  }
+
+  addShade(info) {
+    const uuid = this.uuid(info);
+    let accessory = this.cached.get(uuid);
+    const isNew = !accessory;
+    if (isNew) {
+      accessory = new this.api.platformAccessory(info.name, uuid, this.api.hap.Categories.WINDOW_COVERING);
+      this.cached.set(uuid, accessory);
+    }
+    const running = this.shades.get(uuid);
+    const unchanged = running && JSON.stringify(accessory.context.shade) === JSON.stringify(info);
+    if (unchanged) return;
+    if (running) running.stop();
+    accessory.context.shade = info;
+    this.shades.set(uuid, new Shade({
+      accessory, hap: this.api.hap, log: this.log, controller: this.controllerFor(info), options: this.config,
+    }));
+    if (isNew) {
+      this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+      this.log.info(`Added shade: ${info.name}`);
+    } else {
+      this.api.updatePlatformAccessories([accessory]);
+    }
+  }
+
+  /** NEO names the same motor differently in places; the last four characters identify it. */
+  onStatus(motorName, status) {
+    for (const shade of this.shades.values()) {
+      if (shade.info.bleName && suffix(shade.info.bleName) === suffix(motorName)) shade.report(status);
+    }
+  }
 }
 
-var setupShadeServices = function (that, services)
-{
-	function send(command) {
-			function sendfunction(cb) {
-				var telnetClient = net.createConnection(8839, that.platformConfig.host, ()=>  {
-						telnetClient.write(command +"\r", ()=>  {
-								var now = new Date();
-								console.log(`Sent Command: ${command} at time: ${now.toLocaleTimeString()}`) 
-								setTimeout( ()=> {cb()}, 500);
-							});
-					});
-			}
-			sendQueue.push(sendfunction)
-		}
-	
-	let Characteristic 	= globals.api.hap.Characteristic;
-	let Service 		= globals.api.hap.Service;
-	
-	// And add a basic Accessory Information service		
-	var informationService = new Service.AccessoryInformation();
-	informationService
-		.setCharacteristic(Characteristic.Manufacturer, "NEO Smart")
-		.setCharacteristic(Characteristic.Model, "Roller Shade")
-		.setCharacteristic(Characteristic.Name, that.config.name )
-		.setCharacteristic(Characteristic.SerialNumber, that.config.code )
-	
-	var thisService = new Service.WindowCovering()
-	
-	var currentPosition = thisService.getCharacteristic(Characteristic.CurrentPosition)
-	var targetPosition = thisService.getCharacteristic(Characteristic.TargetPosition)
-	
-	currentPosition.value = 50;
-	targetPosition.value = 50;
-	
-	targetPosition
-		.on('set', function(value, callback, context) {
-			switch(value) {
-				case 0: // Close the Shade!
-					send(that.config.code + "-dn!" + (that.config.motorType ? that.config.motorType : "bf") )
-					setTimeout( function(){
-						targetPosition.updateValue(50);
-						currentPosition.updateValue(50)
-					}, 25000);
-					break;
-				case 24:
-				case 25:
-				case 26: // Move Shade to Favorite position!
-					send(that.config.code + "-gp" + (that.config.motorType ? that.config.motorType : "bf"))
-					setTimeout( function(){
-						targetPosition.updateValue(50);
-						currentPosition.updateValue(50)
-					}, 25000);
-					break					
-					
-				case 100: // Open the shade
-					send(that.config.code + "-up!" + (that.config.motorType ? that.config.motorType : "bf"))
-
-					// NEO controller doesn't detect actual position, reset shade after 20 seconds to show the user the shade is at half-position - i.e., neither up or down!
-					setTimeout( function(){
-						targetPosition.updateValue(50);
-						currentPosition.updateValue(50)
-					}, 25000);
-					break;
-				default:
-					// Do nothing if any ohter value is selected!
-					console.log("*Debug* - You must slide window covering all the way up or down or to 25% (favorite position) for anything to happen!");
-					break;
-			}
-			callback(null);
-		} );		
-
-	services.push(thisService);
-	services.push(informationService);
-}
-
-module.exports.platform = NEOShadePlatform;
+module.exports = (api) => { api.registerPlatform(PLUGIN_NAME, PLATFORM_NAME, NEOShadePlatform); };
+module.exports.NEOShadePlatform = NEOShadePlatform;

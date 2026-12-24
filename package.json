@@ -1,7 +1,7 @@
 {
   "name": "homebridge-smartshades",
-  "version": "1.0.7",
-  "description": "NEO SmartShades Plugin for homebridge: https://github.com/jvmahon/homebridge-smartshades",
+  "version": "2.0.0",
+  "description": "NEO Smart Blinds for Homebridge: position, battery level and local control",
   "license": "ISC",
   "keywords": [
     "homebridge-plugin",
@@ -10,15 +10,24 @@
     "homebridge- NEO Smart Shades"
   ],
   "repository": "github:jvmahon/homebridge-smartshades",
-  
   "bugs": {
     "url": "https://github.com/jvmahon/homebridge-smartshades/issues"
   },
   "engines": {
-    "node": ">=16.0.0",
-    "homebridge": ">=1.4.0"
+    "node": ">=20.0.0",
+    "homebridge": "^1.8.0 || ^2.0.0"
   },
   "dependencies": {
-    "queue": "=6.0.2"
-  }
+    "mqtt": "^5.10.0"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "config.schema.json",
+    "README.md"
+  ]
 }

@@ -1,73 +1,268 @@
 {
-	"pluginAlias": "NEOShades",
-	"pluginType": "platform",
-	"singular": true,
-	"headerDisplay": "Use the settings below to configure the Homebridge-SmartShades Plugin. Changes are not applied until you click save at the bottom and restart Homebridge by clicking the power button in the main menu bar. Recommend clicking the \"Config\" button in the main menu bar to verify all values were entered properly.",
-	"footerDisplay": "For help please see the plugin [readme](https://github.com/jvmahon/homebridge-smartshades/).",
-    "schema": {
-        "required": [
-            "name",
-            "host",
-			"controllerID"
-        ],
-        "type": "object",
-        "properties": {
+  "pluginAlias": "NEOShades",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Sign in with your NEO Smart Blinds account to find your shades and show their battery level and position. Your account is only used to read; shades are controlled over your home network.",
+  "footerDisplay": "If your shades are already in Apple Home through Matter, they will appear twice until you remove the Matter ones.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "NEOShades"
+      },
+      "email": {
+        "title": "NEO account email",
+        "type": "string"
+      },
+      "password": {
+        "title": "NEO account password",
+        "type": "string",
+        "description": "Stored in Homebridge's config.json on this machine."
+      },
+      "host": {
+        "title": "Controller IP address",
+        "type": "string",
+        "placeholder": "Found automatically",
+        "description": "Only needed if the controller isn't found, or if you don't sign in."
+      },
+      "controllerID": {
+        "title": "Controller ID",
+        "type": "string",
+        "description": "Only for shades added by hand. In the NEO app: Menu > Smart Controllers."
+      },
+      "lowBatteryPercent": {
+        "title": "Low battery alert (%)",
+        "type": "integer",
+        "default": 15,
+        "minimum": 1,
+        "maximum": 50
+      },
+      "favoriteButtons": {
+        "title": "Add a Favorite position button to each shade",
+        "type": "boolean",
+        "default": false
+      },
+      "stopButtons": {
+        "title": "Add a Stop button to each shade",
+        "type": "boolean",
+        "default": false
+      },
+      "shades": {
+        "title": "Shades added by hand",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
             "name": {
-                "default": "NEOShades",
-                "description": "Leave this as NEOShades",
-                "title": "Name",
-                "type": "string"
+              "title": "Name",
+              "type": "string"
             },
-            "host": {
-                "default": "127.0.0.1",
-                "description": "Enter the IP address of the NEO Smart Shades controller. Find this in the NEO Smart Shades controller application on your phone",
-                "title": "NEO Smart Shades Controller IP.",
-				"format": "url",
-                "type": "string"
+            "code": {
+              "title": "Blind code",
+              "type": "string",
+              "placeholder": "021.230-04",
+              "pattern": "^\\d{3}\\.\\d{3}-\\d{2}$",
+              "description": "Shown on the shade's page in the NEO app."
             },
-            "controllerID": {
-                "description": "NEO Shades Controller ID. Find this in the NEO Smart Shades controller application on your phone. It can be found from the NEO App menu under 'Smart Controllers' ",
-                "title": "NEO Shades Controller ID",
-                "type": "string"
+            "motorType": {
+              "title": "Motor type",
+              "type": "string",
+              "default": "bf",
+              "oneOf": [
+                {
+                  "title": "NEO (no)",
+                  "enum": [
+                    "no"
+                  ]
+                },
+                {
+                  "title": "Bofu (standard) (bf)",
+                  "enum": [
+                    "bf"
+                  ]
+                },
+                {
+                  "title": "Bofu (vertical) (vb)",
+                  "enum": [
+                    "vb"
+                  ]
+                },
+                {
+                  "title": "Bofu (top-down/bottom-up) (tb)",
+                  "enum": [
+                    "tb"
+                  ]
+                },
+                {
+                  "title": "Bofu/Dooya (by)",
+                  "enum": [
+                    "by"
+                  ]
+                },
+                {
+                  "title": "Dooya (one-way) (dy)",
+                  "enum": [
+                    "dy"
+                  ]
+                },
+                {
+                  "title": "Dooya (two-way) (db)",
+                  "enum": [
+                    "db"
+                  ]
+                },
+                {
+                  "title": "AMP (ap)",
+                  "enum": [
+                    "ap"
+                  ]
+                },
+                {
+                  "title": "Rollease ARC (ra)",
+                  "enum": [
+                    "ra"
+                  ]
+                },
+                {
+                  "title": "Rollease Basics (rb)",
+                  "enum": [
+                    "rb"
+                  ]
+                },
+                {
+                  "title": "MotionBlinds (mb)",
+                  "enum": [
+                    "mb"
+                  ]
+                },
+                {
+                  "title": "Jiecang (jo)",
+                  "enum": [
+                    "jo"
+                  ]
+                },
+                {
+                  "title": "Alta Bliss (bl)",
+                  "enum": [
+                    "bl"
+                  ]
+                },
+                {
+                  "title": "A-OK (k1)",
+                  "enum": [
+                    "k1"
+                  ]
+                },
+                {
+                  "title": "A-OK v2 (k2)",
+                  "enum": [
+                    "k2"
+                  ]
+                },
+                {
+                  "title": "A-OK v3 (k3)",
+                  "enum": [
+                    "k3"
+                  ]
+                },
+                {
+                  "title": "Nice (nc)",
+                  "enum": [
+                    "nc"
+                  ]
+                },
+                {
+                  "title": "Nice (0-Code) (nr)",
+                  "enum": [
+                    "nr"
+                  ]
+                },
+                {
+                  "title": "Raex (rx)",
+                  "enum": [
+                    "rx"
+                  ]
+                },
+                {
+                  "title": "Wistar / Alpha (wt)",
+                  "enum": [
+                    "wt"
+                  ]
+                },
+                {
+                  "title": "Somfy RTS (sy)",
+                  "enum": [
+                    "sy"
+                  ]
+                },
+                {
+                  "title": "Gaposa (gp)",
+                  "enum": [
+                    "gp"
+                  ]
+                },
+                {
+                  "title": "Sunfree (sf)",
+                  "enum": [
+                    "sf"
+                  ]
+                },
+                {
+                  "title": "Ronco (rc)",
+                  "enum": [
+                    "rc"
+                  ]
+                }
+              ]
             },
-			"shades":{
-				"type":"array",
-				"items":{
-					"type": "object",
-					"properties": {
-                        "name": {
-                            "type": "string"
-                        },
-						"code": {
-							"description": "Blind or Room Code shown in the NEO Smart Shades Controller App. Code is a numeric string in the form 123.145-78", 
-                            "type": "string"
-                        },
-						"motorType": {
-							"title": "Motor Type",
-							"description": "Select the Motor code show in the NEO Smart Shades Controller App on this particular shade's control page.",
-							"type": "string",
-							"required": true,
-							"default": "bf",
-							"oneOf": [
-									{ "title": "A-OK version 1 (Motor code k1)", "enum": ["k1"] },
-									{ "title": "A-OK version 1 (Motor code k2)", "enum": ["k2"] },
-									{ "title": "Bofu - standard (Motor code bf)", "enum": ["bf"] },
-									{ "title": "Bofu - top-down, bottom-up (Motor code tb)", "enum": ["tb"] },
-									{ "title": "Bofu - vertical (Motor code vb)", "enum": ["vb"] },
-									{ "title": "Dooya Unidirectional (Motor code dy)", "enum": ["dy"] },
-									{ "title": "NEO (Motor code no)", "enum": ["no"] },
-									{ "title": "Nice (Motor code nc)", "enum": ["nc"] },
-									{ "title": "Raex (Motor code rx)", "enum": ["rx"] },
-									{ "title": "Special Code Bofu Doya (Motor code by)", "enum": ["by"] },
-									{ "title": "Wistar and Alpha (Motor code wt)", "enum": ["wt"] }
-								]
-						}
-					}
-				}
-			}
-
-		}
-	}
+            "travelSeconds": {
+              "title": "Seconds to open or close fully",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300,
+              "description": "For motors that can't go to a percentage. The plugin times the movement instead."
+            }
+          }
+        }
+      }
+    }
+  },
+  "layout": [
+    "email",
+    {
+      "key": "password",
+      "type": "password"
+    },
+    "favoriteButtons",
+    "stopButtons",
+    "lowBatteryPercent",
+    {
+      "type": "fieldset",
+      "title": "Advanced",
+      "expandable": true,
+      "items": [
+        "host",
+        "controllerID",
+        {
+          "key": "shades",
+          "type": "array",
+          "orderable": false,
+          "buttonText": "Add shade",
+          "items": [
+            {
+              "type": "div",
+              "items": [
+                "shades[].name",
+                "shades[].code",
+                "shades[].motorType",
+                { "key": "shades[].travelSeconds", "type": "number" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
-
-
