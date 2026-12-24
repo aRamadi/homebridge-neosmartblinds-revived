@@ -137,6 +137,11 @@ class NEOShadePlatform {
     const unchanged = running && JSON.stringify(accessory.context.shade) === JSON.stringify(info);
     if (unchanged) return;
     if (running) running.stop();
+    if (accessory.displayName !== info.name) {
+      this.log.info(`Renamed shade: ${accessory.displayName} is now ${info.name}`);
+      accessory.displayName = info.name;
+      if (accessory._associatedHAPAccessory) accessory._associatedHAPAccessory.displayName = info.name;
+    }
     accessory.context.shade = info;
     this.shades.set(uuid, new Shade({
       accessory, hap: this.api.hap, log: this.log, controller: this.controllerFor(info), options: this.config,

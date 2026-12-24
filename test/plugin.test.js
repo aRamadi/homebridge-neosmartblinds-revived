@@ -224,3 +224,28 @@ test('version 1 settings still work, and removed shades disappear', () => {
   api2.emit('didFinishLaunching');
   assert.deepStrictEqual([api2.added.length, api2.removed.map((a) => a.displayName)], [0, ['A']]);
 });
+
+test('a shade renamed in the NEO app is renamed, not added again', () => {
+  const api = fakeApi();
+  const p = new NEOShadePlatform(log, {}, api);
+  const info = { id: 'r:1', name: 'Old', code: '021.230-01', motor: 'no', host: '10.0.0.5' };
+  p.addShade(info);
+  p.addShade({ ...info, name: 'New' });
+  assert.strictEqual(api.added.length, 1);
+  assert.strictEqual(api.added[0].displayName, 'New');
+  assert.strictEqual(api.added[0].getService(S.WindowCovering).getCharacteristic(C.Name).value, 'New');
+});
+
+test('a motor with a reset clock uses the time NEO received its report', async () => {
+  const client = new EventEmitter();
+  client.subscribe = (t, cb) => cb(null); client.publish = () => {}; client.end = () => {};
+  const cloud = new NeoCloud({ email: 'e', password: 'p', log, fetch: fakeFetch([]), mqttConnect: () => client });
+  await cloud.getShades();
+  const times = [];
+  cloud.watch([], (n, st) => times.push(st.time));
+  await sleep(20);
+  const motors = { 'NMB-AB12': { s: '5000006400', t: 946684816 } };
+  client.emit('message', 't', Buffer.from(JSON.stringify({ state: { reported: { motors } }, metadata: { reported: { motors: { 'NMB-AB12': { s: { timestamp: 1800000000 } } } } } })));
+  assert.deepStrictEqual(times, [1800000000000]);
+  cloud.stop();
+});
