@@ -11,7 +11,13 @@ Commands go to the controller over your home network. Your NEO account is used o
 
 ## Setup
 
-1. Install the plugin and open its settings in the Homebridge UI.
+1. Install this version from GitHub. Searching for the name in Homebridge installs the original plugin instead. In the Homebridge UI, open the terminal and run:
+
+   ```
+   npm install github:aRamadi/homebridge-smartshades
+   ```
+
+   Then open the plugin's settings.
 2. Enter your NEO account email and password. They are stored in Homebridge's `config.json`.
 3. Save and restart Homebridge. Your shades are found automatically.
 
@@ -33,4 +39,4 @@ Battery and position come from the service behind the NEO app, which isn't a pub
 
 ## Credits
 
-Originally written by [jvmahon](https://github.com/jvmahon/homebridge-smartshades).
+This is a fork. Originally written by [jvmahon](https://github.com/jvmahon/homebridge-smartshades).

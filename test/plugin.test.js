@@ -20,7 +20,7 @@ function makeShade(info = {}, options = {}, extra = {}) {
   accessory.context = { shade: { id: 'r:1', name: 'S', code: '021.230-04', motor: 'no', hasBattery: true, bleName: 'NEO-AB12', ...info }, position: extra.position };
   const sent = [];
   const controller = { send: async (c) => { if (extra.fail) throw new Error('nope'); sent.push(c); } };
-  const shade = new Shade({ accessory, hap, log, controller, options, settleMs: 5, assumeMs: 60 });
+  const shade = new Shade({ accessory, hap, log, controller, options, settleMs: 5, partialSettleMs: 5, assumeMs: 60, ...extra.timing });
   return { shade, accessory, sent, w: accessory.getService(S.WindowCovering) };
 }
 const status = (o) => ({ battery: 80, targetClosed: 0, closed: 0, running: false, goingDown: false, charging: false, time: Date.now(), ...o });
@@ -54,6 +54,16 @@ test('the slider is inverted, and only the last value is sent', async () => {
   shade.setTarget(0); await sleep(20);
   shade.setTarget(95); await sleep(20);
   assert.deepStrictEqual(sent.slice(1), ['021.230-04-up!no', '021.230-04-dn!no', '021.230-04-05!no']);
+  shade.stop();
+});
+
+test('a pause part-way through a drag does not send an extra command', async () => {
+  const { shade, sent } = makeShade({}, {}, { position: 100, timing: { partialSettleMs: 150 } });
+  shade.setTarget(97); await sleep(60);
+  shade.setTarget(0); await sleep(200);
+  assert.deepStrictEqual(sent, ['021.230-04-dn!no']);
+  shade.setTarget(50); await sleep(200);
+  assert.deepStrictEqual(sent.slice(1), ['021.230-04-50!no']);
   shade.stop();
 });
 
@@ -248,4 +258,92 @@ test('a motor with a reset clock uses the time NEO received its report', async (
   client.emit('message', 't', Buffer.from(JSON.stringify({ state: { reported: { motors } }, metadata: { reported: { motors: { 'NMB-AB12': { s: { timestamp: 1800000000 } } } } } })));
   assert.deepStrictEqual(times, [1800000000000]);
   cloud.stop();
+});
+
+test('while a shade finishes an earlier trip, Home keeps showing where it goes next', () => {
+  let t = 1e12;
+  const { shade, w } = makeShade({}, {}, { position: 100, timing: { now: () => t, settleMs: 1e6, assumeMs: 1e6 } });
+  const target = () => w.getCharacteristic(C.TargetPosition).value;
+  shade.setTarget(0); shade.publish();
+  const at = (sec, o) => { t = 1e12 + sec * 1000; shade.report(status({ time: t, fresh: true, ...o })); };
+  at(5, { closed: 3, targetClosed: 3, running: true });
+  assert.deepStrictEqual([shade.current, target()], [97, 0]);
+  at(12, { closed: 3, targetClosed: 3 });
+  assert.strictEqual(target(), 0);
+  at(20, { closed: 3, targetClosed: 100, running: true });
+  assert.strictEqual(shade.pending, false);
+  at(34, { closed: 100, targetClosed: 100 });
+  assert.deepStrictEqual([shade.current, target()], [0, 0]);
+  at(60, { closed: 50, targetClosed: 50 }); // the remote
+  assert.strictEqual(target(), 50);
+  shade.stop();
+});
+
+test('a shade that never takes up the command is shown where it really is', async () => {
+  const { shade } = makeShade({}, {}, { position: 100 });
+  shade.setTarget(0); await sleep(20);
+  shade.report(status({ closed: 3, targetClosed: 3, time: Date.now() + 1000 }));
+  assert.strictEqual(shade.target, 0);
+  await sleep(100);
+  assert.deepStrictEqual([shade.current, shade.target], [97, 97]);
+  shade.stop();
+});
+
+test('a changed reading counts even if the motor clock is slow', async () => {
+  const { shade } = makeShade({}, {}, { position: 100 });
+  shade.setTarget(0); await sleep(20);
+  const old = Date.now() - 600000;
+  shade.report(status({ closed: 40, targetClosed: 100, running: true, time: old }));
+  assert.strictEqual(shade.current, 100);
+  shade.report(status({ closed: 40, targetClosed: 100, running: true, time: old, fresh: true }));
+  assert.strictEqual(shade.current, 60);
+  shade.stop();
+});
+
+test('a queued command is dropped when a newer one replaces it', async () => {
+  const got = [];
+  const c = new NeoController({ host: 'x', id: 'i', log, spacing: 30 });
+  c.sendHttp = async (cmd) => { got.push(cmd); };
+  let wanted = true;
+  const all = [c.send('other'), c.send('old', () => wanted), c.send('new')];
+  await sleep(10); wanted = false;
+  assert.deepStrictEqual(await Promise.all(all), [true, false, true]);
+  assert.deepStrictEqual(got, ['other', 'new']);
+});
+
+test('a controller with a new address is found again; a refusal is not retried', async () => {
+  const hosts = []; let looked = 0;
+  const c = new NeoController({ host: 'old', id: 'i', log, spacing: 1, findHost: async () => { looked += 1; return 'new'; } });
+  c.sendHttp = async () => { hosts.push(c.host); if (c.host === 'old') throw new Error('fetch failed'); };
+  await c.send('a');
+  assert.deepStrictEqual(hosts, ['old', 'new']);
+  c.sendHttp = async () => { throw Object.assign(new Error('refused'), { refused: true }); };
+  await assert.rejects(c.send('b'), /refused/);
+  assert.strictEqual(looked, 1);
+});
+
+test('repeated readings are not news, and each motor is passed on once', () => {
+  const cloud = new NeoCloud({ email: 'e', password: 'p', log });
+  const out = []; const read = (m, live, stamp = 0) => {
+    out.length = 0;
+    cloud.readMotors(m, { 'NMB-CD34': { s: { timestamp: stamp } } }, live, (n, s) => out.push([n, s.closed, s.fresh, s.time]));
+    return out.slice();
+  };
+  const a = { 'NMB-AB12': { s: '5000000000', t: 1798000100 }, 'NEO-AB12': { s: '5064006400', t: 1798000000 } };
+  assert.deepStrictEqual(read(a, false), [['NMB-AB12', 0, false, 1798000100000]]);
+  assert.deepStrictEqual(read({ ...a, 'NMB-AB12': { s: '5032003200', t: 1798000200 } }, true), [['NMB-AB12', 50, true, 1798000200000]]);
+  const reset = { 'NMB-CD34': { s: '5000000000', t: 946684816 } };
+  read(reset, true, 1798000000);
+  assert.deepStrictEqual(read(reset, true, 1798009999), [['NMB-CD34', 0, false, 1798000000000]]);
+});
+
+test('an empty answer from NEO does not remove the shades', async () => {
+  const api = fakeApi();
+  const p = new NEOShadePlatform(log, { email: 'e', password: 'p' }, api);
+  p.addShade({ id: 'r:1', name: 'A', code: '021.230-01', motor: 'no', host: '10.0.0.5' });
+  p.cloud = { getShades: async () => [], watch() {}, stop() {} };
+  await p.discover(0);
+  assert.strictEqual(api.removed.length, 0);
+  assert.strictEqual(p.cached.size, 1);
+  api.emit('shutdown');
 });

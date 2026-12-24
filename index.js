@@ -6,6 +6,7 @@ const { Shade } = require('./lib/shade');
 
 const PLUGIN_NAME = 'homebridge-smartshades';
 const PLATFORM_NAME = 'NEOShades';
+const REFRESH_MS = 6 * 3600 * 1000; // pick up new, renamed and removed shades
 
 const isLocalIp = (ip) => net.isIPv4(ip || '') && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
 const suffix = (name) => String(name || '').slice(-4).toLowerCase();
@@ -59,6 +60,8 @@ class NEOShadePlatform {
   async discover(attempt) {
     try {
       const found = await this.cloud.getShades();
+      // Removing shades also removes their rooms and automations, so don't trust an empty answer.
+      if (!found.length && [...this.cached.values()].some((a) => a.context.shade)) throw new Error('it listed no shades');
       const manual = new Map(this.manualShades().map((s) => [s.code, s]));
       const hosts = new Map();
       for (const s of found) {
@@ -70,16 +73,20 @@ class NEOShadePlatform {
           manual.delete(s.code);
         }
       }
-      this.log.info(`Found ${found.length} shade${found.length === 1 ? '' : 's'} in your NEO account`);
+      if (found.length !== this.foundCount) this.log.info(`Found ${found.length} shade${found.length === 1 ? '' : 's'} in your NEO account`);
       this.apply([...found, ...manual.values()]);
-      this.cloud.watch(found, (name, status) => this.onStatus(name, status));
+      this.foundCount = found.length;
+      if (!this.watching) this.cloud.watch(found, (name, status) => this.onStatus(name, status));
+      this.watching = true;
+      this.retryTimer = setTimeout(() => this.discover(0), REFRESH_MS);
+      this.retryTimer.unref();
     } catch (err) {
       if (err instanceof AuthError) {
         this.log.error(`${err.message}. Check them in the plugin settings, then restart Homebridge.`);
         return;
       }
       const wait = Math.min(600, 15 * 2 ** attempt);
-      this.log.warn(`Could not read your NEO account (${err.message}); retrying in ${wait}s`);
+      (this.watching ? this.log.debug : this.log.warn)(`Could not read your NEO account (${err.message}); retrying in ${wait}s`);
       this.retryTimer = setTimeout(() => this.discover(attempt + 1), wait * 1000);
     }
   }
@@ -103,7 +110,12 @@ class NEOShadePlatform {
     if (!host) return null;
     const id = `${host}|${controllerId}`;
     if (!this.controllers.has(id)) {
-      this.controllers.set(id, new NeoController({ host, id: controllerId, key: controllerKey, log: this.log }));
+      const findHost = async () => {
+        if (this.host || !this.cloud || !controllerKey) return null;
+        const ip = await this.cloud.getControllerHost(controllerKey);
+        return isLocalIp(ip) ? ip : null;
+      };
+      this.controllers.set(id, new NeoController({ host, id: controllerId, key: controllerKey, log: this.log, findHost }));
     }
     return this.controllers.get(id);
   }
