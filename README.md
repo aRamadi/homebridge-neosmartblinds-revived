@@ -1,4 +1,4 @@
-# homebridge-smartshades
+# homebridge-neosmartblinds
 
 NEO Smart Blinds for Homebridge, using a NEO Smart Controller.
 
@@ -11,10 +11,10 @@ Commands go to the controller over your home network. Your NEO account is used o
 
 ## Setup
 
-1. Install this version from GitHub. Searching for the name in Homebridge installs the original plugin instead. In the Homebridge UI, open the terminal and run:
+1. Install this version from GitHub. It isn't on npm, so searching for it in Homebridge won't find it. In the Homebridge UI, open the terminal and run:
 
    ```
-   npm install github:aRamadi/homebridge-smartshades
+   npm install github:aRamadi/homebridge-neosmartblinds
    ```
 
    Then open the plugin's settings.
@@ -27,7 +27,7 @@ If your shades are already in Apple Home through Matter, they'll appear twice. R
 
 Enter the controller's IP address and add shades by hand under Advanced, using the blind code and motor type from the NEO app. Battery and real position aren't available this way. With a controller ID, commands use HTTP and errors are logged. Without one, they use TCP, which can't report errors.
 
-Settings from version 1 keep working, but the shades are added to HomeKit as new accessories.
+Coming from `homebridge-smartshades`? Change `"platform": "NEOShades"` to `"platform": "NEOSmartBlinds"` in `config.json` and remove the old plugin. The other settings keep working, but shades from version 1 are added to HomeKit as new accessories.
 
 ## Percentages
 
@@ -39,4 +39,4 @@ Battery and position come from the service behind the NEO app, which isn't a pub
 
 ## Credits
 
-This is a fork. Originally written by [jvmahon](https://github.com/jvmahon/homebridge-smartshades).
+This is a fork of [homebridge-smartshades](https://github.com/jvmahon/homebridge-smartshades) by jvmahon.

@@ -1,17 +1,17 @@
 {
-  "name": "homebridge-smartshades",
-  "version": "2.0.6",
+  "name": "homebridge-neosmartblinds",
+  "version": "2.0.7",
   "description": "NEO Smart Blinds for Homebridge: position, battery level and local control",
   "license": "ISC",
   "keywords": [
     "homebridge-plugin",
-    "homebridge-smartshades",
-    "homebridge-NEOSmartShades",
-    "homebridge- NEO Smart Shades"
+    "homebridge-neosmartblinds",
+    "neo smart blinds",
+    "shades"
   ],
-  "repository": "github:aRamadi/homebridge-smartshades",
+  "repository": "github:aRamadi/homebridge-neosmartblinds",
   "bugs": {
-    "url": "https://github.com/aRamadi/homebridge-smartshades/issues"
+    "url": "https://github.com/aRamadi/homebridge-neosmartblinds/issues"
   },
   "engines": {
     "node": ">=20.0.0",

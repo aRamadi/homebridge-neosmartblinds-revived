@@ -4,14 +4,16 @@ const { NeoCloud, AuthError } = require('./lib/cloud');
 const { NeoController } = require('./lib/controller');
 const { Shade } = require('./lib/shade');
 
-const PLUGIN_NAME = 'homebridge-smartshades';
-const PLATFORM_NAME = 'NEOShades';
+const PLUGIN_NAME = 'homebridge-neosmartblinds';
+const PLATFORM_NAME = 'NEOSmartBlinds';
+// The plugin's first name. HomeKit IDs are made from it, so changing it would lose rooms and automations.
+const ID_PREFIX = 'homebridge-smartshades';
 const REFRESH_MS = 6 * 3600 * 1000; // pick up new, renamed and removed shades
 
 const isLocalIp = (ip) => net.isIPv4(ip || '') && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
 const suffix = (name) => String(name || '').slice(-4).toLowerCase();
 
-class NEOShadePlatform {
+class NEOSmartBlindsPlatform {
   constructor(log, config, api) {
     this.log = log;
     this.config = config || {};
@@ -120,7 +122,7 @@ class NEOShadePlatform {
     return this.controllers.get(id);
   }
 
-  uuid(shade) { return this.api.hap.uuid.generate(`${PLUGIN_NAME}:${shade.id}`); }
+  uuid(shade) { return this.api.hap.uuid.generate(`${ID_PREFIX}:${shade.id}`); }
 
   /** Make HomeKit match this exact list of shades. */
   apply(list) {
@@ -174,5 +176,5 @@ class NEOShadePlatform {
   }
 }
 
-module.exports = (api) => { api.registerPlatform(PLUGIN_NAME, PLATFORM_NAME, NEOShadePlatform); };
-module.exports.NEOShadePlatform = NEOShadePlatform;
+module.exports = (api) => { api.registerPlatform(PLUGIN_NAME, PLATFORM_NAME, NEOSmartBlindsPlatform); };
+module.exports.NEOSmartBlindsPlatform = NEOSmartBlindsPlatform;

@@ -7,7 +7,7 @@ const { EventEmitter } = require('node:events');
 const { NeoCloud, AuthError, parseStatus, parseShades, signedMqttUrl } = require('../lib/cloud');
 const { NeoController } = require('../lib/controller');
 const { Shade } = require('../lib/shade');
-const { NEOShadePlatform } = require('..');
+const { NEOSmartBlindsPlatform } = require('..');
 const hap = require(process.env.HAP || '@homebridge/hap-nodejs');
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -225,11 +225,11 @@ function fakeApi() {
 test('version 1 settings still work, and removed shades disappear', () => {
   const api = fakeApi();
   const shades = [{ name: 'A', code: '021.230-01', motorType: 'bf' }, { name: 'B', code: '021.230-02', motorType: 'no' }];
-  new NEOShadePlatform(log, { host: '10.0.0.5', controllerID: 'X', shades }, api); // eslint-disable-line no-new
+  new NEOSmartBlindsPlatform(log, { host: '10.0.0.5', controllerID: 'X', shades }, api); // eslint-disable-line no-new
   api.emit('didFinishLaunching');
   assert.deepStrictEqual(api.added.map((a) => a.displayName), ['A', 'B']);
   const api2 = fakeApi();
-  const p = new NEOShadePlatform(log, { host: '10.0.0.5', controllerID: 'X', shades: shades.slice(1) }, api2);
+  const p = new NEOSmartBlindsPlatform(log, { host: '10.0.0.5', controllerID: 'X', shades: shades.slice(1) }, api2);
   api.added.forEach((a) => p.configureAccessory(a));
   api2.emit('didFinishLaunching');
   assert.deepStrictEqual([api2.added.length, api2.removed.map((a) => a.displayName)], [0, ['A']]);
@@ -237,7 +237,7 @@ test('version 1 settings still work, and removed shades disappear', () => {
 
 test('a shade renamed in the NEO app is renamed, not added again', () => {
   const api = fakeApi();
-  const p = new NEOShadePlatform(log, {}, api);
+  const p = new NEOSmartBlindsPlatform(log, {}, api);
   const info = { id: 'r:1', name: 'Old', code: '021.230-01', motor: 'no', host: '10.0.0.5' };
   p.addShade(info);
   p.addShade({ ...info, name: 'New' });
@@ -339,7 +339,7 @@ test('repeated readings are not news, and each motor is passed on once', () => {
 
 test('an empty answer from NEO does not remove the shades', async () => {
   const api = fakeApi();
-  const p = new NEOShadePlatform(log, { email: 'e', password: 'p' }, api);
+  const p = new NEOSmartBlindsPlatform(log, { email: 'e', password: 'p' }, api);
   p.addShade({ id: 'r:1', name: 'A', code: '021.230-01', motor: 'no', host: '10.0.0.5' });
   p.cloud = { getShades: async () => [], watch() {}, stop() {} };
   await p.discover(0);
@@ -358,4 +358,10 @@ test('the device ID and version show in the accessory details', () => {
   const more = { bleName: 'NEO-AB12', firmware: 'v1.3.2.b' };
   const [s] = parseShades({ rooms: { r1: { token: '021.230', blinds: { 1: { name: 'A', more } } } } }, [C1]);
   assert.strictEqual(s.firmware, 'v1.3.2.b');
+});
+
+test('HomeKit IDs stay the same as before the plugin was renamed', () => {
+  const api = fakeApi();
+  const p = new NEOSmartBlindsPlatform(log, {}, api);
+  assert.strictEqual(p.uuid({ id: 'r:1' }), hap.uuid.generate('homebridge-smartshades:r:1'));
 });

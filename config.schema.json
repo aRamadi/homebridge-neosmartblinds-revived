@@ -1,5 +1,5 @@
 {
-  "pluginAlias": "NEOShades",
+  "pluginAlias": "NEOSmartBlinds",
   "pluginType": "platform",
   "singular": true,
   "headerDisplay": "Sign in with your NEO Smart Blinds account to find your shades and show their battery level and position. Your account is only used to read; shades are controlled over your home network.",
@@ -10,7 +10,7 @@
       "name": {
         "title": "Name",
         "type": "string",
-        "default": "NEOShades"
+        "default": "NEOSmartBlinds"
       },
       "email": {
         "title": "NEO account email",
