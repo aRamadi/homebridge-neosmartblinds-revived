@@ -1,6 +1,6 @@
 {
   "name": "homebridge-smartshades",
-  "version": "2.0.4",
+  "version": "2.0.6",
   "description": "NEO Smart Blinds for Homebridge: position, battery level and local control",
   "license": "ISC",
   "keywords": [

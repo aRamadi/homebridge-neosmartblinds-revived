@@ -347,3 +347,15 @@ test('an empty answer from NEO does not remove the shades', async () => {
   assert.strictEqual(p.cached.size, 1);
   api.emit('shutdown');
 });
+
+test('the device ID and version show in the accessory details', () => {
+  const info = (o) => {
+    const s = makeShade(o).accessory.getService(S.AccessoryInformation);
+    return [C.Model, C.SerialNumber, C.FirmwareRevision].map((c) => s.getCharacteristic(c).value);
+  };
+  assert.deepStrictEqual(info({ firmware: 'v1.3.1.b' }), ['no - NEO-AB12', '021.230-04', '1.3.1']);
+  assert.strictEqual(info({ bleName: null })[0], 'Smart Shade (no)');
+  const more = { bleName: 'NEO-AB12', firmware: 'v1.3.2.b' };
+  const [s] = parseShades({ rooms: { r1: { token: '021.230', blinds: { 1: { name: 'A', more } } } } }, [C1]);
+  assert.strictEqual(s.firmware, 'v1.3.2.b');
+});
