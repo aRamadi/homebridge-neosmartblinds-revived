@@ -365,3 +365,69 @@ test('HomeKit IDs stay the same as before the plugin was renamed', () => {
   const p = new NEOSmartBlindsPlatform(log, {}, api);
   assert.strictEqual(p.uuid({ id: 'r:1' }), hap.uuid.generate('homebridge-smartshades:r:1'));
 });
+
+test('one room command replaces the same command to every shade in the room', async () => {
+  const got = [];
+  const c = new NeoController({ host: 'x', id: 'i', log, spacing: 1, gather: 20 });
+  c.sendHttp = async (cmd) => { got.push(cmd); };
+  const go = (ch, a, w) => c.send(`r-0${ch}-${a}`, w, { command: `r-15-${a}`, size: 3 });
+  assert.deepStrictEqual(await Promise.all([go(1, 'dn'), c.send('other'), go(2, 'dn'), go(3, 'dn')]), ['room', true, 'room', 'room']);
+  assert.deepStrictEqual(got.splice(0), ['r-15-dn', 'other']);
+  await Promise.all([go(1, 'dn'), go(2, 'dn')]); // only part of the room
+  assert.deepStrictEqual(got.splice(0), ['r-01-dn', 'r-02-dn']);
+  await Promise.all([go(1, 'dn'), go(2, 'up'), go(3, 'dn')]); // not the same thing
+  assert.deepStrictEqual(got.splice(0), ['r-01-dn', 'r-02-up', 'r-03-dn']);
+  assert.deepStrictEqual(await Promise.all([go(1, 'dn', () => false), go(2, 'dn'), go(3, 'dn')]), [false, true, true]);
+  assert.deepStrictEqual(got.splice(0), ['r-02-dn', 'r-03-dn']);
+  c.sendHttp = async () => { throw Object.assign(new Error('no'), { refused: true }); };
+  const all = await Promise.allSettled([go(1, 'dn'), go(2, 'dn'), go(3, 'dn')]);
+  assert.ok(all.every((r) => r.status === 'rejected'));
+});
+
+test('only shades of one kind that report back share a room command', () => {
+  const blind = (o) => ({ name: 'A', motorCode: 'no', more: { bleName: 'NMB-AB12' }, ...o });
+  const groups = (blinds) => parseShades({ rooms: { r: { token: '021.230', blinds } } }, [C1]).map((s) => s.group);
+  const g = { code: '021.230-15', size: 2 };
+  assert.deepStrictEqual(groups({ 1: blind(), 2: blind() }), [g, g]);
+  assert.deepStrictEqual(groups({ 1: blind() }), [undefined]);
+  assert.deepStrictEqual(groups({ 1: blind(), 2: blind({ motorCode: 'ra' }) }), [undefined, undefined]);
+  assert.deepStrictEqual(groups({ 1: blind(), 2: blind({ more: {} }) }), [undefined, undefined]);
+});
+
+test('a shade that ignores the room command gets its own', async () => {
+  const make = () => {
+    const m = makeShade({ group: { code: '021.230-15', size: 2 } }, {}, { position: 100, timing: { roomCheckMs: 40, assumeMs: 500 } });
+    m.shade.controller = { send: async (c, w, room) => { m.sent.push(room ? room.command : c); return room ? 'room' : true; } };
+    return m;
+  };
+  const deaf = make(); const good = make();
+  deaf.shade.setTarget(0); good.shade.setTarget(0); await sleep(20);
+  good.shade.report(status({ closed: 0, targetClosed: 100, running: true, fresh: true }));
+  await sleep(60);
+  assert.deepStrictEqual(deaf.sent, ['021.230-15-dn!no', '021.230-04-dn!no']);
+  assert.deepStrictEqual(good.sent, ['021.230-15-dn!no']);
+  deaf.shade.stop(); good.shade.stop();
+});
+
+test('a late report still counts, so the shade is not sent a second command', async () => {
+  const { shade, sent } = makeShade({ group: { code: '021.230-15', size: 2 } }, {}, { position: 0, timing: { roomCheckMs: 80, assumeMs: 20 } });
+  shade.controller = { send: async (c, w, room) => { sent.push(room ? room.command : c); return room ? 'room' : true; } };
+  shade.setTarget(10); await sleep(50); // by now it is assumed to have arrived
+  shade.report(status({ closed: 90, targetClosed: 90, fresh: true }));
+  await sleep(80);
+  assert.deepStrictEqual(sent, ['021.230-15-90!no']);
+  shade.stop();
+});
+
+test('battery and buttons follow a rename', () => {
+  const api = fakeApi();
+  const p = new NEOSmartBlindsPlatform(log, { stopButtons: true }, api);
+  const info = { id: 'r:1', name: 'Old', code: '021.230-01', motor: 'no', host: '10.0.0.5', hasBattery: true, bleName: 'NEO-AB12' };
+  p.addShade(info);
+  p.onStatus('NEO-AB12', status());
+  p.addShade({ ...info, name: 'New' });
+  const [acc] = api.added;
+  assert.strictEqual(acc.getService(S.Battery).getCharacteristic(C.Name).value, 'New Battery');
+  assert.strictEqual(acc.getServiceById(S.Switch, 'stop').getCharacteristic(C.Name).value, 'New Stop');
+  p.shades.forEach((s) => s.stop());
+});

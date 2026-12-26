@@ -1,4 +1,4 @@
-# homebridge-neosmartblinds
+# NEOSmartBlinds
 
 NEO Smart Blinds for Homebridge, using a NEO Smart Controller.
 
@@ -6,18 +6,43 @@ NEO Smart Blinds for Homebridge, using a NEO Smart Controller.
 - Battery level, charging and low-battery alert, for motors that report it in the NEO app.
 - Real position for the same motors, including after using the remote.
 - Optional Favorite and Stop buttons.
+- One command for the whole room when all its shades are told to do the same thing, so they start together.
 
 Commands go to the controller over your home network. Your NEO account is used only to read your shade list, battery and position.
 
+## About this fork
+
+This is a fork of [homebridge-smartshades](https://github.com/jvmahon/homebridge-smartshades) by jvmahon, which was last released in 2022. It has been rewritten and is published as a separate plugin.
+
+The original was made for shades that can't report back. It opens and closes them, and shows them as half open about 20 seconds later because it can't know where they are. This version adds:
+
+- Battery level, charging and low-battery alerts
+- The shade's real position, and moving to a percentage
+- Shades found through your NEO account, including new and renamed ones, instead of being typed in by hand
+- Whole-room commands, and Favorite and Stop buttons
+- The motor type, device ID and firmware version in the accessory details
+- Finding the controller again if its address changes
+
+## Do I need this if I have Matter?
+
+NEO controllers with Matter support can connect to Apple Home without Homebridge. If you only want to open, close and set a percentage, Matter is simpler and doesn't need this plugin or your NEO login.
+
+| | Matter | This plugin |
+|---|---|---|
+| Open, close, set a percentage | Yes | Yes |
+| Battery level and low-battery alert | No | Yes |
+| Charging status | No | Yes |
+| Favorite and Stop buttons | No | Optional |
+| Needs Homebridge | No | Yes |
+| Needs your NEO account | No | For battery, charging and real position |
+
+The Matter column is what I saw in Apple Home with my own controller in December 2026. NEO may add to it later.
+
+Battery and charging update when a shade reports, which is when it moves and sometimes in between. After plugging in a charger, move the shade a little to refresh it.
+
 ## Setup
 
-1. Install this version from GitHub. It isn't on npm, so searching for it in Homebridge won't find it. In the Homebridge UI, open the terminal and run:
-
-   ```
-   npm install github:aRamadi/homebridge-neosmartblinds
-   ```
-
-   Then open the plugin's settings.
+1. In Homebridge, search for `homebridge-neosmartblinds` under Plugins and install it, then open its settings.
 2. Enter your NEO account email and password. They are stored in Homebridge's `config.json`.
 3. Save and restart Homebridge. Your shades are found automatically.
 
@@ -39,4 +64,6 @@ Battery and position come from the service behind the NEO app, which isn't a pub
 
 ## Credits
 
-This is a fork of [homebridge-smartshades](https://github.com/jvmahon/homebridge-smartshades) by jvmahon.
+Thanks to jvmahon, who wrote the original [homebridge-smartshades](https://github.com/jvmahon/homebridge-smartshades).
+
+This is an unofficial plugin and isn't connected to NEO Smart Blinds.
