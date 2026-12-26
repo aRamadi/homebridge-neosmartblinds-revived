@@ -4,7 +4,7 @@ const { NeoCloud, AuthError } = require('./lib/cloud');
 const { NeoController } = require('./lib/controller');
 const { Shade } = require('./lib/shade');
 
-const PLUGIN_NAME = 'homebridge-neosmartblinds';
+const PLUGIN_NAME = 'homebridge-neosmartblinds-revived';
 const PLATFORM_NAME = 'NEOSmartBlinds';
 // The plugin's first name. HomeKit IDs are made from it, so changing it would lose rooms and automations.
 const ID_PREFIX = 'homebridge-smartshades';

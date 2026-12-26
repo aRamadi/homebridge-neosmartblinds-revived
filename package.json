@@ -1,6 +1,6 @@
 {
   "displayName": "NEOSmartBlinds",
-  "name": "homebridge-neosmartblinds",
+  "name": "homebridge-neosmartblinds-revived",
   "version": "2.2.0",
   "description": "NEO Smart Blinds for Homebridge: battery level, charging, real position and local control",
   "license": "ISC",

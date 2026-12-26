@@ -42,7 +42,7 @@ Battery and charging update when a shade reports, which is when it moves and som
 
 ## Setup
 
-1. In Homebridge, search for `homebridge-neosmartblinds` under Plugins and install it, then open its settings.
+1. In Homebridge, search for `homebridge-neosmartblinds-revived` under Plugins and install it, then open its settings.
 2. Enter your NEO account email and password. They are stored in Homebridge's `config.json`.
 3. Save and restart Homebridge. Your shades are found automatically.
 
