@@ -13,10 +13,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/aRamadi/homebridge-neosmartblinds.git"
+    "url": "git+https://github.com/aRamadi/homebridge-neosmartblinds-revived.git"
   },
   "bugs": {
-    "url": "https://github.com/aRamadi/homebridge-neosmartblinds/issues"
+    "url": "https://github.com/aRamadi/homebridge-neosmartblinds-revived/issues"
   },
   "engines": {
     "node": ">=20.0.0",
