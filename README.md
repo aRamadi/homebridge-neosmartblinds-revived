@@ -1,5 +1,7 @@
 # NEOSmartBlinds
 
+[![certified-by-homebridge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-neosmartblinds-revived.json&style=for-the-badge&logo=homebridge&logoColor=white)](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge)
+
 NEO Smart Blinds for Homebridge, using a NEO Smart Controller.
 
 - Open, close and set a percentage.
