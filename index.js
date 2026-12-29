@@ -48,7 +48,8 @@ class NEOSmartBlindsPlatform {
   }
 
   manualShades() {
-    return (this.config.shades || []).filter((s) => s && s.code).map((s) => ({
+    const list = Array.isArray(this.config.shades) ? this.config.shades : [];
+    return list.filter((s) => s && s.code).map((s) => ({
       id: s.code,
       name: s.name || s.code,
       code: s.code,

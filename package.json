@@ -1,11 +1,12 @@
 {
   "displayName": "NEOSmartBlinds",
   "name": "homebridge-neosmartblinds-revived",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "NEO Smart Blinds for Homebridge: battery level, charging, real position and local control",
   "license": "ISC",
   "keywords": [
     "homebridge-plugin",
+    "supports-hap",
     "homebridge",
     "neo smart blinds",
     "blinds",
@@ -34,5 +35,6 @@
     "lib",
     "config.schema.json",
     "README.md"
-  ]
+  ],
+  "homepage": "https://github.com/aRamadi/homebridge-neosmartblinds-revived#readme"
 }

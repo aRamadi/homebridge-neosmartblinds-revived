@@ -431,3 +431,10 @@ test('battery and buttons follow a rename', () => {
   assert.strictEqual(acc.getServiceById(S.Switch, 'stop').getCharacteristic(C.Name).value, 'New Stop');
   p.shades.forEach((s) => s.stop());
 });
+
+test('a shade list in the wrong format does not stop Homebridge', () => {
+  for (const shades of [{}, 'x', [null]]) {
+    const platform = new NEOSmartBlindsPlatform(log, { shades }, { hap, on() {} });
+    assert.deepStrictEqual(platform.manualShades(), []);
+  }
+});
