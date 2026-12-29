@@ -438,3 +438,45 @@ test('a shade list in the wrong format does not stop Homebridge', () => {
     assert.deepStrictEqual(platform.manualShades(), []);
   }
 });
+
+test('a shade keeps its accessory when it moves between the settings and the account', () => {
+  const make = (cached) => {
+    const removed = [];
+    const added = [];
+    const api = {
+      hap,
+      on() {},
+      platformAccessory: class extends hap.Accessory { constructor(n, u) { super(n, u); this.context = {}; } },
+      registerPlatformAccessories: (_p, _n, l) => added.push(...l),
+      unregisterPlatformAccessories: (_p, _n, l) => removed.push(...l),
+      updatePlatformAccessories() {},
+    };
+    const platform = new NEOSmartBlindsPlatform(log, {}, api);
+    cached.forEach((a) => platform.configureAccessory(a));
+    return { platform, removed, added, stop: () => platform.shades.forEach((s) => s.stop()) };
+  };
+  const byHand = () => ({ id: '021.230-04', name: 'Left', code: '021.230-04', motor: 'no' });
+  const account = () => ({ ...byHand(), id: 'room1:04', bleName: 'NEO-AB12', hasBattery: true });
+  for (const [first, second] of [[byHand, account], [account, byHand]]) {
+    const before = make([]);
+    before.platform.apply([first()]);
+    const [accessory] = before.added;
+    before.stop();
+    // The second time is a restart or refresh: it must stay the same then too.
+    for (let i = 0; i < 2; i += 1) {
+      const after = make([accessory]);
+      after.platform.apply([second()]);
+      after.platform.apply([second()]);
+      assert.deepStrictEqual([after.added.length, after.removed.length], [0, 0]);
+      assert.strictEqual(after.platform.shades.size, 1);
+      after.stop();
+    }
+  }
+  // Another shade with the same code never takes over an accessory that is still in use.
+  const two = make([]);
+  two.platform.apply([account()]);
+  two.platform.apply([account(), { ...account(), id: 'room2:04' }]);
+  assert.strictEqual(two.platform.shades.size, 2);
+  assert.strictEqual(two.removed.length, 0);
+  two.stop();
+});

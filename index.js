@@ -125,8 +125,24 @@ class NEOSmartBlindsPlatform {
 
   uuid(shade) { return this.api.hap.uuid.generate(`${ID_PREFIX}:${shade.id}`); }
 
+  /**
+   * The same shade has one ID when it is added by hand and another from the account. When it moves from
+   * one to the other, keep the accessory that is already there, with its room and automations.
+   */
+  keepIds(list) {
+    const used = new Set(list.map((s) => this.uuid(s)));
+    for (const s of list) {
+      if (this.cached.has(this.uuid(s))) continue;
+      const old = [...this.cached.values()].find((a) => a.context.shade && a.context.shade.code === s.code && !used.has(a.UUID));
+      if (!old) continue;
+      s.id = old.context.shade.id;
+      used.add(old.UUID);
+    }
+  }
+
   /** Make HomeKit match this exact list of shades. */
   apply(list) {
+    this.keepIds(list);
     const wanted = new Set(list.map((s) => this.uuid(s)));
     list.forEach((s) => this.addShade(s));
     const stale = [...this.cached.values()].filter((a) => !wanted.has(a.UUID));
